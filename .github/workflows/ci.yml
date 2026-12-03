@@ -1,0 +1,122 @@
+name: WithLand CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: withland-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build, test and package (${{ matrix.label }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Linux
+            runner: ubuntu-24.04
+            package: linux-x86_64
+          - label: macOS
+            runner: macos-15
+            package: macos-arm64
+          - label: Windows
+            runner: windows-2022
+            package: windows-x64
+    env:
+      PLATFORM: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Install Linux GUI dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libgl1-mesa-dev libx11-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev
+
+      - name: Configure the console build
+        run: cmake -S . -B build-console -DCMAKE_BUILD_TYPE=Release -DENABLE_GUI=OFF -DBUILD_TESTING=ON
+
+      - name: Build the console application and tests
+        run: cmake --build build-console --config Release --parallel 3
+
+      - name: Test the core and console startup
+        run: ctest --test-dir build-console -C Release --output-on-failure --no-tests=error
+
+      - name: Configure the GUI build
+        run: cmake -S . -B build-gui -DCMAKE_BUILD_TYPE=Release -DENABLE_GUI=ON -DBUILD_TESTING=OFF
+
+      - name: Build the GUI
+        run: cmake --build build-gui --config Release --parallel 3
+
+      - name: Install to the package staging directory
+        run: cmake --install build-gui --config Release --prefix stage
+
+      - name: Validate staged files and archive the GUI
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="WithLand-$PLATFORM"
+          mv stage "$root"
+          case "$RUNNER_OS" in
+            macOS)
+              executable="$root/WithLand.app/Contents/MacOS/WithLand"
+              asset_dir="$root/WithLand.app/Contents/MacOS/resources/img"
+              plutil -lint "$root/WithLand.app/Contents/Info.plist"
+              ;;
+            Windows)
+              executable="$root/bin/WithLand.exe"
+              asset_dir="$root/bin/resources/img"
+              ;;
+            *)
+              executable="$root/bin/WithLand"
+              asset_dir="$root/bin/resources/img"
+              ;;
+          esac
+          test -s "$executable"
+          test -s "$asset_dir/appIcon.png"
+          test -s "$asset_dir/star.png"
+          test -s "$root/COPYING"
+          mkdir -p dist
+          if [[ "$RUNNER_OS" == 'Windows' ]]; then
+            cmake -E tar cf "dist/$root.zip" --format=zip -- "$root"
+          else
+            tar -czf "dist/$root.tar.gz" "$root"
+          fi
+          cd dist
+          if command -v sha256sum >/dev/null; then
+            sha256sum ./* > SHA256SUMS.txt
+          else
+            shasum -a 256 ./* > SHA256SUMS.txt
+          fi
+
+      - name: Upload the package and checksum
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: WithLand-${{ matrix.package }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  required:
+    name: CI required
+    if: always()
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require each platform
+        env:
+          MATRIX_RESULT: ${{ needs.build.result }}
+        run: test "$MATRIX_RESULT" = success

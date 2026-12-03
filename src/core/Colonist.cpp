@@ -87,43 +87,50 @@ void Colonist::recMood(int value) { CheckState(StateColonist::Mood, MathSymbol::
 // #Public
 
 void Colonist::CheckState(StateColonist stateColonist, MathSymbol mathSymbol, unsigned value) {
+    const auto addBounded = [value](unsigned current, unsigned maximum) {
+        return current >= maximum || value >= maximum - current ? maximum : current + value;
+    };
+    const auto subtractBounded = [value](unsigned current) {
+        return value >= current ? 0u : current - value;
+    };
+
     switch (stateColonist) {
         case StateColonist::Health:
             if (mathSymbol == MathSymbol::Add) {
-                health = (health + value > MAX_VALUE_STATUS) ? (MAX_VALUE_STATUS) : (health + value);
+                health = addBounded(health, MAX_VALUE_STATUS);
             }
             if (mathSymbol == MathSymbol::Minus) {
-                health = (health - value < MIN_VALUE_STATUS) ? (MIN_VALUE_STATUS) : (health - value);
+                health = subtractBounded(health);
                 if (!health) { aliveStatus = false; }
             }
             break;
             
         case StateColonist::Hunger:
             if (mathSymbol == MathSymbol::Add) {
-                hunger = (hunger + value > MAX_VALUE_STATUS) ? (MAX_VALUE_STATUS) : (hunger + value);
+                hunger = addBounded(hunger, MAX_VALUE_STATUS);
             }
             if (mathSymbol == MathSymbol::Minus) {
-                hunger = (hunger - value < MIN_VALUE_STATUS) ? (MIN_VALUE_STATUS) : (hunger - value);
+                hunger = subtractBounded(hunger);
                 if (!hunger) { aliveStatus = false; }
             }
             break;
             
         case StateColonist::Mood:
             if (mathSymbol == MathSymbol::Add) {
-                mood = (mood + value > MAX_VALUE_STATUS) ? (MAX_VALUE_STATUS) : (mood + value);
+                mood = addBounded(mood, MAX_VALUE_STATUS);
             }
             if (mathSymbol == MathSymbol::Minus) {
-                mood = (mood - value < MIN_VALUE_STATUS) ? (MIN_VALUE_STATUS) : (mood - value);
+                mood = subtractBounded(mood);
                 if (!mood) { aliveStatus = false; }
             }
             break;
             
         case StateColonist::Age:
             if (mathSymbol == MathSymbol::Add) {
-                age = (age + value > MAX_VALUE_AGE) ? (MAX_VALUE_AGE) : (age + value);
+                age = addBounded(age, MAX_VALUE_AGE);
             }
             if (mathSymbol == MathSymbol::Minus) {
-                age = (age - value < MIN_VALUE_STATUS) ? (MIN_VALUE_STATUS) : (age - value);
+                age = subtractBounded(age);
                 if (age == MAX_VALUE_AGE) { aliveStatus = false; }
             }
             break;

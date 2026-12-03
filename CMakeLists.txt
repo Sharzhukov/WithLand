@@ -11,6 +11,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(ENABLE_GUI "Build GUI (Raylib). OFF = TUI" ON)
+include(CTest)
 
 # ============================================
 # ИСХОДНИКИ ЯДРА (без main.cpp)
@@ -174,6 +175,34 @@ if(ENABLE_GUI)
 
     message(STATUS "🐞 WithLandLog → console + GUI (log mode)")
 endif()
+
+# ============================================
+# TESTS AND INSTALLATION
+# ============================================
+if(BUILD_TESTING)
+    add_executable(withland_core_tests tests/core_smoke.cpp)
+    target_link_libraries(withland_core_tests PRIVATE withland_core)
+    add_test(NAME withland.core_smoke COMMAND withland_core_tests)
+    set_tests_properties(withland.core_smoke PROPERTIES TIMEOUT 10)
+    if(NOT ENABLE_GUI)
+        add_test(NAME withland.console_smoke COMMAND WithLand)
+        set_tests_properties(withland.console_smoke PROPERTIES
+            TIMEOUT 10
+            PASS_REGULAR_EXPRESSION "Building with TUI support"
+        )
+    endif()
+endif()
+
+install(TARGETS WithLand BUNDLE DESTINATION . RUNTIME DESTINATION bin)
+if(ENABLE_GUI)
+    if(APPLE)
+        # The GUI chdirs to the directory of the executable in the bundle.
+        install(DIRECTORY resources/ DESTINATION WithLand.app/Contents/MacOS/resources)
+    else()
+        install(DIRECTORY resources/ DESTINATION bin/resources)
+    endif()
+endif()
+install(FILES COPYING README.md DESTINATION .)
 
 # ============================================
 # ИНФОРМАЦИЯ
