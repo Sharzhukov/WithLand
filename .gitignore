@@ -58,3 +58,16 @@ logs/
 .SourceTrail/*
 .sourcetrail/*
 .sourcetrail/
+
+# Локальные настройки инструментов
+.codex/
+.idea/
+.cache/
+
+# Результаты сборки, CTest и упаковки
+cmake-build-*/
+compile_commands.json
+Testing/
+/dist/
+/stage/
+/WithLand-*/

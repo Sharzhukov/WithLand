@@ -27,6 +27,20 @@ cmake --build build-tui --config Debug --parallel
 
 На Windows с генератором Visual Studio запусти `.\build-tui\bin\Debug\WithLand.exe`.
 
+## CI и сборки
+
+GitHub Actions проверяет Linux x86_64, macOS Apple Silicon и Windows x64. На каждой платформе запускаются тест ядра и проверка запуска консольного приложения. Затем CI собирает графический прототип и проверяет, что в архиве есть исполняемый файл и ресурсы.
+
+Готовые архивы и SHA‑256 находятся в разделе **Artifacts** успешного запуска [WithLand CI](https://github.com/Sharzhukov/WithLand/actions/workflows/ci.yml). Сборка macOS не подписана и не нотарифицирована. CI не открывает окно игры и не публикует релизы GitHub.
+
+Для локальной проверки без raylib:
+
+```sh
+cmake -S . -B build-tui -DENABLE_GUI=OFF -DBUILD_TESTING=ON
+cmake --build build-tui --config Debug --parallel
+(cd build-tui && ctest -C Debug --output-on-failure)
+```
+
 ## Код
 
 - `src/core/` и `include/core/`: модели колонии и поселенцев.
