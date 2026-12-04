@@ -71,3 +71,8 @@ Testing/
 /dist/
 /stage/
 /WithLand-*/
+
+# Локальные файлы публикатора релизов
+__pycache__/
+/verified-builds/
+/release-manifest/

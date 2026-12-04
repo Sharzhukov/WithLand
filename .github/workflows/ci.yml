@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: withland-ci-${{ github.event.pull_request.number || github.ref }}
+  group: withland-ci-${{ github.event_name }}-${{ github.event_name == 'push' && github.sha || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -109,14 +109,46 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  required:
-    name: CI required
-    if: always()
-    needs: build
+  release_tests:
+    name: Prerelease logic tests
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require each platform
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_publish_prerelease.py
+
+  required:
+    name: CI required
+    if: always()
+    needs: [build, release_tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every platform and the publisher tests
         env:
           MATRIX_RESULT: ${{ needs.build.result }}
-        run: test "$MATRIX_RESULT" = success
+          RELEASE_TEST_RESULT: ${{ needs.release_tests.result }}
+        run: test "$MATRIX_RESULT" = success && test "$RELEASE_TEST_RESULT" = success
+
+  publish_prerelease:
+    name: Publish preliminary build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Sharzhukov/WithLand'
+    needs: required
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: WithLand-*
+          path: verified-builds
+      - name: Verify the three platform checksums and publish the complete draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/publish_prerelease.py
